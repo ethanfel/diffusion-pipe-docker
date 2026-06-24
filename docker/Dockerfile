@@ -25,7 +25,6 @@ RUN apt-get update && apt-get install --no-install-recommends -y \
     ffmpeg \
     tmux \
     htop \
-    python3-opencv \
     openssh-client \
     openssh-server \
     openssl \
@@ -52,9 +51,11 @@ RUN pip install --no-cache-dir --break-system-packages \
 
 WORKDIR /app/diffusion-pipe
 
-# Python deps (only re-runs when requirements.txt changes).
+# Python deps (only re-runs when requirements.txt changes). opencv-python-headless
+# is added here (rather than the Debian python3-opencv) so pip manages numpy
+# consistently; some model submodules import cv2.
 COPY requirements.txt /app/diffusion-pipe/
-RUN pip install --no-cache-dir --break-system-packages -r requirements.txt
+RUN pip install --no-cache-dir --break-system-packages -r requirements.txt opencv-python-headless
 
 # Optional Flash Attention. Some models need it; it is not in requirements.txt
 # because it compiles from source (slow, memory hungry). Disabled by default so
