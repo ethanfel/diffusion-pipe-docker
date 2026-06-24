@@ -68,6 +68,35 @@ def optimizer_eval_mode(optimizer):
             sf_optimizer.train()
 
 
+def resolve_model_path(path):
+    # Resolve a model file location that may be a Hugging Face Hub reference, returning a local path.
+    #   - A normal local path is returned unchanged.
+    #   - 'hf://<org>/<name>/<file/path/in/repo>' is downloaded via hf_hub_download and the local
+    #     cached path is returned. An optional '@<revision>' after the repo name pins a branch/tag/
+    #     commit, e.g. 'hf://Comfy-Org/Krea-2@main/vae/qwen_image_vae.safetensors'.
+    # Downloads are cached in the standard HF hub cache (HF_HOME / HF_HUB_CACHE), so a file is only
+    # fetched once and is shared across runs.
+    if not isinstance(path, str) or not path.startswith('hf://'):
+        return path
+    from huggingface_hub import hf_hub_download
+    ref = path[len('hf://'):]
+    parts = ref.split('/')
+    if len(parts) < 3:
+        raise ValueError(f"Invalid hf:// model reference '{path}'. Expected 'hf://<org>/<name>/<file-path>'.")
+    repo_id = '/'.join(parts[:2])
+    filename = '/'.join(parts[2:])
+    revision = None
+    if '@' in repo_id:
+        repo_id, revision = repo_id.split('@', 1)
+    try:
+        is_main = is_main_process()
+    except Exception:
+        is_main = True
+    if is_main:
+        print(f'Resolving model file from the Hugging Face Hub: {repo_id}/{filename}' + (f'@{revision}' if revision else ''))
+    return hf_hub_download(repo_id=repo_id, filename=filename, revision=revision)
+
+
 @contextmanager
 def zero_first():
     if not is_main_process():

@@ -1,0 +1,27 @@
+# Dataset config for the sxcppnl_krea2_style run.
+# ai-toolkit dataset block -> diffusion-pipe dataset file.
+
+# ai-toolkit: resolution = [1280]. This is a total-pixel-AREA of 1280x1280, AR-bucketed.
+resolutions = [1280]
+
+# Aspect-ratio bucketing (images are grouped into AR buckets, each resized to the area above).
+enable_ar_bucket = true
+min_ar = 0.5
+max_ar = 2.0
+num_ar_buckets = 7
+
+# Images only (no video).
+frame_buckets = [1]
+
+[[directory]]
+# ai-toolkit folder_path. Mount your comic dataset here in the container.
+path = '/dataset/comic'
+
+# ai-toolkit caption_ext = "txt" is the diffusion-pipe default: each media file uses a
+# sibling <name>.txt caption. shuffle_tokens=false -> leave cache_shuffle_num unset (no shuffle).
+num_repeats = 1
+
+# ai-toolkit trigger_word = 'sxcppnl7'. diffusion-pipe has no trigger field; instead it can
+# prepend a fixed prefix to every caption. Remove this line if your .txt captions already
+# contain the trigger word.
+caption_prefix = 'sxcppnl7. '

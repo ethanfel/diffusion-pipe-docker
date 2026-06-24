@@ -630,3 +630,12 @@ diffusion_model_dtype = 'float8'
 timestep_sample_method = 'logit_normal'
 ```
 This configuration can train a rank 32 LoRA at 512 resolution with 24GB VRAM.
+
+Model file paths (`diffusion_model`, `vae`, and each `text_encoders` `path`) can be local paths, or Hugging Face Hub references of the form `hf://<org>/<name>/<path/in/repo>`, which are auto-downloaded and cached in the HF hub cache on first use (an optional `@<revision>` after the repo name pins a branch/tag/commit). All Krea 2 files are in the `Comfy-Org/Krea-2` repo, so the model can be configured with no manual downloads:
+```
+diffusion_model = 'hf://Comfy-Org/Krea-2/diffusion_models/krea2_raw_bf16.safetensors'
+vae = 'hf://Comfy-Org/Krea-2/vae/qwen_image_vae.safetensors'
+text_encoders = [
+    {path = 'hf://Comfy-Org/Krea-2/text_encoders/qwen3vl_4b_bf16.safetensors', type = 'krea2'}
+]
+```

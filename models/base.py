@@ -20,7 +20,7 @@ import accelerate
 from diffusers import FlowMatchEulerDiscreteScheduler
 from tqdm import tqdm
 
-from utils.common import is_main_process, VIDEO_EXTENSIONS, round_to_nearest_multiple, round_down_to_multiple, AUTOCAST_DTYPE
+from utils.common import is_main_process, VIDEO_EXTENSIONS, round_to_nearest_multiple, round_down_to_multiple, AUTOCAST_DTYPE, resolve_model_path
 import comfy.utils
 import comfy.sd
 import comfy.sd1_clip
@@ -483,7 +483,7 @@ class ComfyPipeline(CommonPipeline):
 
         # VAE
         def load_fn():
-            sd = comfy.utils.load_torch_file(self.model_config['vae'])
+            sd = comfy.utils.load_torch_file(resolve_model_path(self.model_config['vae']))
             vae = comfy.sd.VAE(sd=sd)
             vae.throw_exception_if_invalid()
 
@@ -518,6 +518,7 @@ class ComfyPipeline(CommonPipeline):
                 raise ValueError('need text encoder path in config')
             if isinstance(paths, str):
                 paths = [paths]
+            paths = [resolve_model_path(p) for p in paths]
             clip_type = getattr(comfy.sd.CLIPType, te_config['type'].upper(), comfy.sd.CLIPType.STABLE_DIFFUSION)
 
             def load_fn():
@@ -557,12 +558,12 @@ class ComfyPipeline(CommonPipeline):
         dtype = self.model_config['dtype']
         model_options = {}
         model_options['dtype'] = dtype
-        model_patcher = comfy.sd.load_diffusion_model(self.model_config['diffusion_model'], model_options=model_options, disable_dynamic=True)
+        model_patcher = comfy.sd.load_diffusion_model(resolve_model_path(self.model_config['diffusion_model']), model_options=model_options, disable_dynamic=True)
 
         for adapter_path in self.model_config.get('merge_adapters', []):
             if is_main_process():
                 print(f'Merging adapter {adapter_path}')
-            sd = comfy.utils.load_torch_file(adapter_path, safe_load=True)
+            sd = comfy.utils.load_torch_file(resolve_model_path(adapter_path), safe_load=True)
             model_patcher, _ = comfy.sd.load_lora_for_models(model_patcher, None, sd, 1.0, 0.0)
             del sd
 

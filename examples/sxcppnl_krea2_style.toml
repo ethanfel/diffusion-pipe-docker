@@ -1,0 +1,92 @@
+# diffusion-pipe port of the ai-toolkit "sxcppnl_krea2_style" recipe:
+# a Krea 2 LoRA trained with the Prodigy+ (Schedule-Free) optimizer.
+#
+# Run (inside the container):
+#   cd /app/diffusion-pipe
+#   NCCL_P2P_DISABLE=1 NCCL_IB_DISABLE=1 deepspeed --num_gpus=1 train.py --deepspeed \
+#       --config examples/sxcppnl_krea2_style.toml
+
+# Each run creates a subdir here (ai-toolkit training_folder).
+output_dir = '/app/diffusion-pipe/output/sxcppnl_krea2_style'
+
+# Separate dataset config file.
+dataset = 'examples/krea2_comic_dataset.toml'
+
+# --- training settings ---
+epochs = 1000               # high cap; the real stop is max_steps
+max_steps = 16000           # ai-toolkit: train.steps = 16000
+micro_batch_size_per_gpu = 1        # ai-toolkit: batch_size = 1
+gradient_accumulation_steps = 1     # ai-toolkit: gradient_accumulation = 1
+pipeline_stages = 1
+
+# Prodigy+ is schedule-free and does its own gradient scaling (StableAdamW), so:
+# no warmup, constant schedule, and NO gradient clipping.
+warmup_steps = 0
+lr_scheduler = 'constant'   # ai-toolkit: lr_scheduler = "constant"
+gradient_clipping = 0       # disabled (recommended with Prodigy+)
+
+# ai-toolkit: caption_dropout_rate = 0.05. Drops the caption entirely 5% of the time
+# (trains the unconditional path).
+uncond_fraction = 0.05
+
+# ai-toolkit: gradient_checkpointing = true.
+activation_checkpointing = true
+
+# --- saving ---
+# ai-toolkit: save.save_every = 500 (steps).
+# NOTE: diffusion-pipe has no equivalent of max_step_saves_to_keep=20 — every saved LoRA is
+# kept, so prune old step* dirs yourself if disk is a concern.
+save_every_n_steps = 500
+save_dtype = 'bfloat16'             # ai-toolkit: save.dtype = "bf16"
+# Resumable Deepspeed training-state checkpoint (resume with --resume_from_checkpoint).
+checkpoint_every_n_minutes = 60
+
+# --- eval ---
+# The original recipe has no eval dataset; skip the pre-train eval pass.
+eval_before_first_step = false
+
+caching_batch_size = 1
+steps_per_print = 10               # ai-toolkit: performance_log_every = 10
+
+# ---------------------------------------------------------------------------
+# NOTE: ai-toolkit's `sample:` block (sample_every, prompts, guidance_scale, ...) has NO
+# equivalent here — diffusion-pipe does not generate sample images during training. Generate
+# previews separately (e.g. ComfyUI) using the LoRA saved under output_dir. Likewise
+# trigger_word is handled via caption_prefix in the dataset file, and EMA is not used.
+# ---------------------------------------------------------------------------
+
+[model]
+type = 'krea2'
+# Krea 2 loads from ComfyUI single-file safetensors (NOT the diffusers repo). These 'hf://'
+# references are auto-downloaded on first run and cached in the HF hub cache (which the docker
+# compose mounts, so they persist). All three files live in the Comfy-Org/Krea-2 repo.
+# You can also use plain local paths instead.
+diffusion_model = 'hf://Comfy-Org/Krea-2/diffusion_models/krea2_raw_bf16.safetensors'  # ~26GB
+vae = 'hf://Comfy-Org/Krea-2/vae/qwen_image_vae.safetensors'
+text_encoders = [
+    {path = 'hf://Comfy-Org/Krea-2/text_encoders/qwen3vl_4b_bf16.safetensors', type = 'krea2'},
+]
+dtype = 'bfloat16'                 # ai-toolkit: dtype = "bf16"
+# ai-toolkit quantize=false -> full bf16 transformer (fine on an RTX PRO 6000 / 96GB).
+# For lower-VRAM GPUs, quantize the transformer to fp8 (and use the smaller fp8 weights):
+# diffusion_model = 'hf://Comfy-Org/Krea-2/diffusion_models/krea2_raw_fp8_scaled.safetensors'  # ~13GB
+# diffusion_model_dtype = 'float8'
+timestep_sample_method = 'logit_normal'   # flow matching (ai-toolkit noise_scheduler = "flowmatch")
+
+[adapter]
+type = 'lora'
+rank = 64           # ai-toolkit: network.linear = 64
+# Do NOT set alpha: diffusion-pipe forces alpha = rank (and errors if alpha is present).
+# rank = 64 therefore gives alpha = 64, matching ai-toolkit's network.linear_alpha = 64.
+dtype = 'bfloat16'
+
+[optimizer]
+# Prodigy+ (Schedule-Free) — same hyperparameters as the ai-toolkit recipe.
+type = 'prodigy_plus'
+lr = 1                      # relative LR; Prodigy adapts the step size
+betas = [0.9, 0.999]
+weight_decay = 0.01         # ai-toolkit: optimizer_params.weight_decay
+d_coef = 1                  # ai-toolkit: optimizer_params.d_coef
+
+[monitoring]
+enable_wandb = false
