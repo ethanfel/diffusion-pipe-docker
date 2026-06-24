@@ -1,0 +1,29 @@
+# Run the prebuilt diffusion-pipe image (with the Prodigy+ optimizer) from the
+# GitHub Container Registry. The container has no web UI; it stays alive so you
+# can exec/ssh in and launch training with deepspeed.
+#
+# Usage:
+#   docker login ghcr.io -u ethanfel      # only if the package is private
+#   docker compose -f docker-compose.ghcr.yml pull
+#   docker compose -f docker-compose.ghcr.yml up -d
+#   docker compose -f docker-compose.ghcr.yml exec diffusion-pipe bash
+services:
+  diffusion-pipe:
+    image: ghcr.io/ethanfel/diffusion-pipe-docker:prodigy
+    restart: unless-stopped
+    volumes:
+      - ~/.cache/huggingface/hub:/root/.cache/huggingface/hub
+      - ./datasets:/app/diffusion-pipe/datasets
+      - ./output:/app/diffusion-pipe/output
+      - ./configs:/app/diffusion-pipe/configs
+    environment:
+      - TZ=UTC
+      # Optional: set PUBLIC_KEY to enable SSH access (RunPod-style).
+      # - PUBLIC_KEY=ssh-ed25519 AAAA... you@host
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

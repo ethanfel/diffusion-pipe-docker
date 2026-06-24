@@ -41,6 +41,24 @@ Models supported: SDXL, Flux, LTX-Video, HunyuanVideo (t2v), Cosmos, Lumina Imag
 ## Windows support
 It will be difficult or impossible to make training work on native Windows. This is because Deepspeed only has [partial Windows support](https://github.com/microsoft/DeepSpeed/blob/master/blogs/windows/08-2024/README.md). Deepspeed is a hard requirement because the entire training script is built around Deepspeed pipeline parallelism. However, it will work on Windows Subsystem for Linux, specifically WSL 2. If you must use Windows I recommend trying WSL 2.
 
+## Docker
+A CUDA 12.8 / Python 3.12 image (with the Prodigy+ Schedule-Free optimizer) is defined in [docker/Dockerfile](./docker/Dockerfile) and published to the GitHub Container Registry.
+
+Pull and run the prebuilt image:
+```
+docker login ghcr.io -u ethanfel   # only if the package is private
+docker compose -f docker-compose.ghcr.yml pull
+docker compose -f docker-compose.ghcr.yml up -d
+docker compose -f docker-compose.ghcr.yml exec diffusion-pipe bash
+```
+
+Or build it yourself (clones this repo + submodules inside the image):
+```
+docker build -f docker/Dockerfile -t diffusion-pipe:prodigy \
+    --build-arg GIT_COMMIT=prodigy --build-arg CACHEBUST=$(date +%s) .
+```
+Flash Attention is excluded by default (it compiles from source). Add `--build-arg INSTALL_FLASH_ATTN=true` to include it.
+
 ## Installing
 Clone the repository:
 ```

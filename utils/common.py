@@ -34,6 +34,40 @@ def is_main_process():
     return get_rank() == 0
 
 
+def is_schedulefree_optimizer(optimizer):
+    # Schedule-Free optimizers (e.g. ProdigyPlusScheduleFree) keep a separate averaged copy of the
+    # weights. The live parameters hold the "train" weights during optimization; calling eval() lerps
+    # them to the averaged weights and train() restores them. They expose train()/eval() and tag every
+    # param group with a 'train_mode' flag. We detect them structurally rather than by class name so the
+    # check also covers other schedule-free optimizers. Unwrap one level in case Deepspeed wrapped it.
+    for candidate in (optimizer, getattr(optimizer, 'optimizer', None)):
+        if (
+            candidate is not None
+            and callable(getattr(candidate, 'train', None))
+            and callable(getattr(candidate, 'eval', None))
+            and any('train_mode' in group for group in getattr(candidate, 'param_groups', []))
+        ):
+            return candidate
+    return None
+
+
+@contextmanager
+def optimizer_eval_mode(optimizer):
+    # Materialize the averaged ("eval") weights for the duration of the block, then restore the train
+    # weights. Use this around anything that reads the model weights for inference or export: validation
+    # loss and saving the exported model. Do NOT use it around save_checkpoint(): a resumable checkpoint
+    # must store the train weights (plus the optimizer's averaging state) so training continues exactly.
+    # No-op for optimizers that aren't schedule-free.
+    sf_optimizer = is_schedulefree_optimizer(optimizer)
+    if sf_optimizer is not None:
+        sf_optimizer.eval()
+    try:
+        yield
+    finally:
+        if sf_optimizer is not None:
+            sf_optimizer.train()
+
+
 @contextmanager
 def zero_first():
     if not is_main_process():

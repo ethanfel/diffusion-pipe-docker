@@ -24,6 +24,7 @@ hydra-core
 easydict
 ftfy
 pytorch-optimizer
+prodigy-plus-schedule-free
 wandb
 optimum-quanto
 wheel

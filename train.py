@@ -256,9 +256,11 @@ def distributed_init(args):
 
 
 def get_prodigy_d(optimizer):
+    # Works for both Prodigy and ProdigyPlusScheduleFree, which store the adapted step size per group.
+    # With split_groups the per-group d's can differ, so we report the average.
     d = 0
     for group in optimizer.param_groups:
-        d += group['d']
+        d += group.get('d', 0)
     return d / len(optimizer.param_groups)
 
 
@@ -685,6 +687,17 @@ if __name__ == '__main__':
         elif optim_type_lower == 'genericoptim':
             from optimizers import generic_optim
             klass = generic_optim.GenericOptim
+        elif optim_type_lower in ('prodigyplusschedulefree', 'prodigy_plus', 'prodigyplus', 'prodigy+'):
+            # Schedule-Free Prodigy. lr is a relative multiplier (leave at 1); the optimizer adapts the
+            # step size itself, so use a constant lr_scheduler and avoid gradient clipping. Train/eval
+            # mode toggling around validation and saving is handled via optimizer_eval_mode.
+            from prodigyplus.prodigy_plus_schedulefree import ProdigyPlusScheduleFree
+            klass = ProdigyPlusScheduleFree
+            if optim_config.get('gradient_release', False):
+                raise NotImplementedError(
+                    'gradient_release is not supported with the schedule-free Prodigy+ optimizer. '
+                    'Set gradient_release = false (or remove it) to use this optimizer.'
+                )
         else:
             import pytorch_optimizer
             klass = getattr(pytorch_optimizer, optim_type)
@@ -807,6 +820,11 @@ if __name__ == '__main__':
     model_engine._configure_optimizer(get_optimizer, parameters_to_train)
     optimizer = model_engine.optimizer
 
+    # Schedule-Free optimizers must run in train mode during optimization. We only flip to eval mode
+    # (averaged weights) transiently around validation and model export; see optimizer_eval_mode.
+    if (sf_optimizer := common.is_schedulefree_optimizer(optimizer)) is not None:
+        sf_optimizer.train()
+
     model.model_engine = model_engine
     if model_engine.is_pipe_parallel:
          grid = model_engine.grid
@@ -896,7 +914,8 @@ if __name__ == '__main__':
 
     disable_block_swap_for_eval = config.get('disable_block_swap_for_eval', False)
     if config['eval_before_first_step'] and not resume_from_checkpoint:
-        evaluate(model, model_engine, eval_dataloaders, tb_writer, 0, config['eval_gradient_accumulation_steps'], disable_block_swap_for_eval)
+        with common.optimizer_eval_mode(optimizer):
+            evaluate(model, model_engine, eval_dataloaders, tb_writer, 0, config['eval_gradient_accumulation_steps'], disable_block_swap_for_eval)
 
     # TODO: this is state we need to save and resume when resuming from checkpoint. It only affects logging.
     epoch_loss = 0
@@ -923,7 +942,7 @@ if __name__ == '__main__':
                 wandb.log({'train/loss': loss, 'step': x_axis})
                 if hasattr(optimizer, '_grad_norm'):
                     wandb.log({'train/grad_norm': optimizer._grad_norm, 'step': x_axis})
-            if optimizer.__class__.__name__ == 'Prodigy':
+            if optimizer.__class__.__name__ in ('Prodigy', 'ProdigyPlusScheduleFree'):
                 prodigy_d = get_prodigy_d(optimizer)
                 tb_writer.add_scalar(f'train/prodigy_d', prodigy_d, x_axis)
             if optimizer.__class__.__name__ in ('Automagic', 'GenericOptim'):
@@ -933,7 +952,8 @@ if __name__ == '__main__':
                     tb_writer.add_scalar(f'train/automagic_avg_lr', avg_lr, x_axis)
 
         if (config['eval_every_n_steps'] and step % config['eval_every_n_steps'] == 0) or (finished_epoch and config['eval_every_n_epochs'] and epoch % config['eval_every_n_epochs'] == 0):
-            evaluate(model, model_engine, eval_dataloaders, tb_writer, x_axis, config['eval_gradient_accumulation_steps'], disable_block_swap_for_eval)
+            with common.optimizer_eval_mode(optimizer):
+                evaluate(model, model_engine, eval_dataloaders, tb_writer, x_axis, config['eval_gradient_accumulation_steps'], disable_block_swap_for_eval)
 
         if finished_epoch:
             if is_main_process():

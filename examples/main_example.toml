@@ -174,7 +174,22 @@ eps = 1e-8
 # type = 'automagic'
 # weight_decay = 0.01
 
-# Any optimizer not explicitly supported will be dynamically loaded from the pytorch-optimizer library.
+# Prodigy+ (Schedule-Free). Adapts the learning rate automatically, so keep lr = 1 and tune d_coef
+# instead (try 0.5-2.0). It is schedule-free: use lr_scheduler = 'constant' (the default) with no warmup,
+# and do NOT set gradient_clipping (the optimizer handles gradient scaling internally via StableAdamW).
+# The exported model and eval loss automatically use the averaged weights. Requires the
+# prodigy-plus-schedule-free package (in requirements.txt). All kwargs below are optional and forwarded
+# to the optimizer; see https://github.com/LoganBooker/prodigy-plus-schedule-free for the full list.
+# [optimizer]
+# type = 'prodigy_plus'
+# lr = 1
+# betas = [0.9, 0.99]
+# weight_decay = 0.01
+# d_coef = 1.0
+# # prodigy_steps = 0      # > 0 freezes the adaptive LR after N steps and frees Prodigy state memory
+# # use_cautious = false   # experimental extras are all accepted as optional kwargs
+
+# Any other optimizer not explicitly supported will be dynamically loaded from the pytorch-optimizer library.
 # [optimizer]
 # type = 'Prodigy'
 # lr = 1

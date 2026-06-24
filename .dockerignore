@@ -1,0 +1,30 @@
+# The Docker build only needs requirements.txt and docker/start.sh from the build
+# context. All application source (and submodules) is cloned from git INSIDE the
+# image (see docker/Dockerfile), so exclude everything heavy/irrelevant to keep
+# the build context tiny.
+.git
+.github
+submodules
+output
+outputs
+data
+datasets
+configs
+cache
+**/__pycache__
+**/*.pyc
+**/*.safetensors
+**/*.ckpt
+**/*.pt
+**/*.pth
+**/*.onnx
+**/*.mp4
+**/*.wav
+**/*.mp3
+**/*.zip
+**/*.tar
+**/*.7z
+.idea
+.vscode
+venv
+.venv

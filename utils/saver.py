@@ -8,7 +8,7 @@ import torch
 from deepspeed import comm as dist
 from deepspeed.utils.logging import logger
 
-from utils.common import is_main_process
+from utils.common import is_main_process, optimizer_eval_mode
 
 
 def convert_state_dict_dtype(state_dict, dtype):
@@ -110,10 +110,14 @@ class Saver:
     def save_model(self, name):
         if is_main_process():
             print(f'Saving model to directory {name}')
-        if self.is_adapter:
-            self.save_adapter(name)
-        else:
-            self.save_full_model(name)
+        # For schedule-free optimizers, export the averaged ("eval") weights rather than the raw train
+        # weights. No-op for regular optimizers. Note we deliberately do NOT do this in save_checkpoint:
+        # a resumable checkpoint stores the train weights plus the optimizer's averaging state.
+        with optimizer_eval_mode(self.model_engine.optimizer):
+            if self.is_adapter:
+                self.save_adapter(name)
+            else:
+                self.save_full_model(name)
 
     def save_checkpoint(self, step, examples):
         self.model_engine.save_checkpoint(
