@@ -1,4 +1,4 @@
-FROM nvidia/cuda:12.8.1-devel-ubuntu24.04
+FROM nvidia/cuda:12.9.1-devel-ubuntu24.04
 
 LABEL org.opencontainers.image.source="https://github.com/ethanfel/diffusion-pipe-docker"
 LABEL org.opencontainers.image.description="diffusion-pipe training image with the Prodigy+ (Schedule-Free) optimizer"
@@ -43,11 +43,11 @@ WORKDIR /app
 # the dependency manifests change, not on every code change.
 # ---------------------------------------------------------------------------- #
 
-# Install PyTorch first (large, rarely changes). 2.9.0 + CUDA 12.8 is the combo
-# recommended by the diffusion-pipe README; torch is intentionally not in
-# requirements.txt so the CUDA build can be chosen per hardware.
+# Install PyTorch first (large, rarely changes). torch is intentionally not in
+# requirements.txt so the CUDA build can be chosen per hardware. 2.12.1 + CUDA 12.9
+# is the latest stable and supports Blackwell (sm_120, e.g. RTX PRO 6000 / RTX 50xx).
 RUN pip install --no-cache-dir --break-system-packages \
-    torch==2.9.0 torchvision==0.24.0 --index-url https://download.pytorch.org/whl/cu128
+    torch==2.12.1 torchvision==0.27.1 --index-url https://download.pytorch.org/whl/cu129
 
 WORKDIR /app/diffusion-pipe
 
