@@ -44,10 +44,11 @@ WORKDIR /app
 # ---------------------------------------------------------------------------- #
 
 # Install PyTorch first (large, rarely changes). torch is intentionally not in
-# requirements.txt so the CUDA build can be chosen per hardware. 2.12.1 + CUDA 12.9
-# is the latest stable and supports Blackwell (sm_120, e.g. RTX PRO 6000 / RTX 50xx).
+# requirements.txt so the CUDA build can be chosen per hardware. We pin 2.11.0 + CUDA 12.9:
+# it supports Blackwell (sm_120, e.g. RTX PRO 6000 / RTX 50xx) and is the newest torch that
+# still has a matching torchaudio, which the bundled ComfyUI imports (there is no torchaudio 2.12).
 RUN pip install --no-cache-dir --break-system-packages \
-    torch==2.12.1 torchvision==0.27.1 --index-url https://download.pytorch.org/whl/cu129
+    torch==2.11.0 torchvision==0.26.0 torchaudio==2.11.0 --index-url https://download.pytorch.org/whl/cu129
 
 WORKDIR /app/diffusion-pipe
 
